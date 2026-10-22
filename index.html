@@ -5,10 +5,10 @@
   <meta name="impact-site-verification" value="db69ce95-3897-4b3e-a469-6c0a6e96b619" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Ampfora · I have nothing to sell you</title>
-  <meta name="description" content="Photograph a bag, a watch, a jewel. Ampfora names it, reads the market honestly, and keeps your collection in a private vault. No cut, no commission, nothing to sell you." />
+  <meta name="description" content="Photograph a piece you own, from a bag to a car. Ampfora names it, reads the market honestly, and keeps your collection in a private vault. No cut, no commission, nothing to sell you." />
   <meta name="theme-color" content="#F1ECE1" />
   <meta property="og:title" content="Ampfora · I have nothing to sell you." />
-  <meta property="og:description" content="Photograph a bag, a watch, a jewel. Ampfora names it, reads the market honestly, and keeps your collection in a private vault." />
+  <meta property="og:description" content="Photograph a piece you own, from a bag to a car. Ampfora names it, reads the market honestly, and keeps your collection in a private vault." />
   <meta property="og:type" content="website" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,17 +27,24 @@
   </header>
 
   <main>
+    <!-- The Sunday note's door back. Hidden unless the link carries ?open=today: a custom scheme
+         in a plain-text email is not reliably tappable, so the note links here and this one
+         button opens the app on Today. -->
+    <div class="wrap" id="open-bar" hidden>
+      <p class="cta-note">You came from your Sunday note.</p>
+      <a class="btn btn-solid" id="open-app" href="valtzie://today">Open Ampfora</a>
+    </div>
     <section class="hero wrap">
       <p class="eyebrow">Private intelligence for the luxury you own</p>
       <h1>I have nothing to sell you.</h1>
-      <p class="lede">Show me a bag, a watch, a jewel. I’ll name it, hand you the market’s honest read, and keep it in a vault only you can open. I earn nothing on any of it, which is exactly why you can believe me.</p>
+      <p class="lede">Show me a piece. I’ll name it, hand you the market’s honest read, and keep it in a vault only you can open. I earn nothing on any of it, which is exactly why you can believe me.</p>
       <div class="cta-row">
-        <a class="btn btn-solid" href="https://testflight.apple.com/join/Nak8bquG">Request beta access</a>
-        <span class="cta-note">iPhone · invite-only</span>
+        <a class="btn btn-solid" href="https://testflight.apple.com/join/Nak8bquG">Join the beta on TestFlight</a>
+        <span class="cta-note">iPhone · open now</span>
       </div>
 
       <div class="proof">
-        <p class="proof-no">N° 7 · Her collection</p>
+        <p class="proof-no">N° 7 · The collection</p>
         <div class="proof-photo">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#727B70" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7l1.5-2.5h5L16 7"/><circle cx="12" cy="13.5" r="3.4"/></svg>
         </div>
@@ -119,8 +126,8 @@
     <div class="final">
       <div class="wrap">
         <h2>I don’t earn a cent on your number.<br />I just want it right.</h2>
-        <p>The beta is opening by invitation, on iPhone. Bring me something lovely.</p>
-        <a class="btn btn-solid" href="https://testflight.apple.com/join/Nak8bquG">Request beta access</a>
+        <p>The beta is open on iPhone. Bring me something lovely.</p>
+        <a class="btn btn-solid" href="https://testflight.apple.com/join/Nak8bquG">Join the beta on TestFlight</a>
       </div>
     </div>
   </main>
@@ -134,5 +141,17 @@
     </nav>
   </footer>
 
+  <script>
+    // ?open=today shows the one button that opens the app on Today; src names the channel for
+    // the open count, letters only, and nothing else in the query is read or forwarded.
+    (function () {
+      var q = location.search || '';
+      if (!/(?:^|[?&])open=today(?:&|$)/i.test(q)) return;
+      var m = /(?:^|[?&])src=([A-Za-z_]{1,32})(?:&|$)/.exec(q);
+      var btn = document.getElementById('open-app');
+      btn.href = 'valtzie://today' + (m ? '?src=' + m[1].toLowerCase() : '');
+      document.getElementById('open-bar').hidden = false;
+    })();
+  </script>
 </body>
 </html>
