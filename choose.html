@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ampfora · What would you love?</title>
+  <meta name="description" content="Someone is asking which of their things you would love." />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F1ECE1" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* Large by default: the people asked are as often seventy as seventeen. */
+    .ask { padding: 28px 24px 40px; font-size: 18px; line-height: 1.5; }
+    /* The bar stands over the foot of the page, so the last thing and the links under it stay in reach. */
+    body.asking .site-footer { margin-bottom: calc(130px + env(safe-area-inset-bottom)); }
+    .ask h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.15; margin: 0 0 12px; }
+    .ask .note { white-space: pre-line; margin: 0 0 12px; color: var(--ink-soft); font-style: italic; }
+    .ask .small { color: var(--muted); font-size: 16px; margin: 0 0 24px; }
+    .things { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+    .thing { background: var(--surface); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+    .thing img, .thing .plate { width: 100%; height: 240px; object-fit: contain; background: var(--bg-band); display: block; }
+    .thing .plate { display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-weight: 400; font-size: 26px; line-height: 1.2; text-align: center; padding: 16px; box-sizing: border-box; min-height: 120px; height: auto; flex: 1; }
+    .thing .words { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .thing h2 { font-size: 18px; font-weight: 600; margin: 0; }
+    .thing button { font: 600 17px var(--sans); min-height: 48px; border-radius: 999px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+    .thing button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+    .thing textarea { font: 400 17px/1.4 var(--sans); border: 1px solid var(--hairline); border-radius: 10px; padding: 10px 12px; min-height: 84px; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); }
+    .send { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--hairline); padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); }
+    .send button { width: 100%; max-width: 712px; margin: 0 auto; display: block; font: 600 18px var(--sans); min-height: 54px; border-radius: 14px; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; }
+    .send button[disabled] { opacity: 0.5; }
+    .send p { max-width: 712px; margin: 0 auto 8px; font-size: 16px; color: var(--muted); text-align: center; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Ampfora home">
+      <img class="brand-mark" src="ampfora-mark.svg" alt="" width="30" height="30" />
+      <img class="brand-wordmark" src="ampfora-wordmark.svg" alt="Ampfora" height="18" />
+    </a>
+  </header>
+
+  <main class="wrap ask">
+    <h1 id="title">One moment…</h1>
+    <p class="note" id="note" hidden></p>
+    <p class="small" id="small" role="status"></p>
+    <ul class="things" id="things"></ul>
+    <noscript><p>This page needs JavaScript to show you the list.</p></noscript>
+  </main>
+
+  <div class="send" id="send" hidden>
+    <p id="count"></p>
+    <button id="send-btn" type="button">Send what I’d love</button>
+  </div>
+
+  <footer class="site-footer">
+    <span class="copy">© 2026 Reach Mobile, LLC</span>
+    <nav>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+    </nav>
+  </footer>
+
+  <script>
+    // The code rides the URL FRAGMENT (#code), which never leaves the browser but in the one question below. What the list holds
+    // is put on the page as text and never as markup, because its words are somebody's own.
+    (function () {
+      var ASK = 'https://eelhiwpnhjfhlznzbhzg.supabase.co/functions/v1/each-says';
+      var code = (location.hash || '').replace(/^#/, '').trim();
+      var el = function (id) { return document.getElementById(id); };
+      var chosen = {};
+      var from = '';
+      // What is chosen and not yet sent lasts as long as this tab does, so a phone call or a reload loses nothing, and nothing is left after.
+      var keep = function () { try { sessionStorage.setItem(code, JSON.stringify(chosen)); } catch (e) { /* A browser that keeps nothing: the choices are on the page. */ } };
+      var kept = function () { try { return JSON.parse(sessionStorage.getItem(code) || 'null'); } catch (e) { return null; } };
+      var sent = function () { try { sessionStorage.removeItem(code); } catch (e) { /* As above. */ } };
+
+      var tell = function (title, small) {
+        el('title').textContent = title;
+        el('small').textContent = small || '';
+      };
+      var ask = function (body) {
+        return fetch(ASK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+          return r.json().then(function (j) { return { status: r.status, body: j }; });
+        });
+      };
+      var count = function () {
+        var n = Object.keys(chosen).length;
+        el('count').textContent = n === 0 ? 'Nothing chosen yet. That is an answer too.' : n === 1 ? 'One thing chosen' : n + ' things chosen';
+      };
+      var gone = function () { tell('This link isn’t working', 'It may have been taken back. Ask whoever sent it for a new one.'); };
+
+      var card = function (t, closed) {
+        var li = document.createElement('li');
+        li.className = 'thing';
+        var h = document.createElement('h2');
+        h.textContent = t.name;
+        if (t.photo) {
+          var img = document.createElement('img');
+          img.alt = '';
+          img.loading = 'lazy';
+          // A photo's address lasts an hour. After that, or on a poor line, the thing goes by its name alone.
+          img.addEventListener('error', function () { img.remove(); });
+          img.src = t.photo;
+          li.appendChild(img);
+        } else {
+          h.className = 'plate';
+          li.appendChild(h);
+        }
+        var words = document.createElement('div');
+        words.className = 'words';
+        if (t.photo) words.appendChild(h);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = closed;
+        var why = document.createElement('textarea');
+        why.maxLength = 280;
+        why.disabled = closed;
+        why.placeholder = 'Why, or a story about it. Only ' + from + ' reads this.';
+        why.setAttribute('aria-label', 'Why you would love ' + t.name);
+        var draw = function () {
+          var on = chosen[t.id] !== undefined;
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.textContent = on ? 'I’d love this ✓' : 'I’d love this';
+          b.setAttribute('aria-label', (on ? 'Chosen: ' : 'I’d love ') + t.name);
+          why.hidden = !on;
+          why.value = on ? chosen[t.id] : '';
+        };
+        b.addEventListener('click', function () {
+          if (chosen[t.id] === undefined) chosen[t.id] = ''; else delete chosen[t.id];
+          draw();
+          count();
+          keep();
+          el('send-btn').disabled = false;
+        });
+        why.addEventListener('input', function () { chosen[t.id] = why.value; keep(); el('send-btn').disabled = false; });
+        words.appendChild(b);
+        words.appendChild(why);
+        li.appendChild(words);
+        draw();
+        return li;
+      };
+
+      if (!/^[0-9a-f]{30}$/.test(code)) { gone(); return; }
+      ask({ code: code }).then(function (r) {
+        if (r.status === 404) { gone(); return; }
+        if (r.status !== 200) throw new Error('not read');
+        var l = r.body;
+        from = l.from;
+        (l.mine || []).forEach(function (m) { chosen[m.id] = m.words || ''; });
+        var draft = l.closed ? null : kept();
+        if (draft) {
+          chosen = {};
+          l.things.forEach(function (t) { if (typeof draft[t.id] === 'string') chosen[t.id] = draft[t.id]; });
+        }
+        if (!l.things.length) { tell(from + ' hasn’t put anything on this list', 'Come back to this link later.'); return; }
+        tell(l.name + ', what would you love?', l.closed
+          ? from + ' has closed the list. ' + (!l.answered ? 'There is nothing more to do.' : Object.keys(chosen).length ? 'This is what you said.' : 'You said there was nothing you would love.')
+          : 'These are ' + from + '’s things. Choose any you would love, or none. Only ' + from + ' sees what you say. Nothing to sign up for, and nothing to pay.');
+        if (l.note) { el('note').textContent = l.note; el('note').hidden = false; }
+        l.things.forEach(function (t) { if (!l.closed || chosen[t.id] !== undefined) el('things').appendChild(card(t, l.closed)); });
+        if (!l.closed) {
+          el('send').hidden = false;
+          document.body.className = 'asking';
+          if (l.answered) el('send-btn').textContent = 'Send my changes';
+          count();
+        }
+      }).catch(function () { tell('The list didn’t open', 'Check your connection, then reload this page.'); });
+
+      el('send-btn').addEventListener('click', function () {
+        var btn = el('send-btn');
+        var was = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        var wants = Object.keys(chosen).map(function (id) { return { id: id, words: chosen[id] }; });
+        ask({ code: code, wants: wants }).then(function (r) {
+          if (r.status === 200) {
+            sent();
+            btn.textContent = 'Send my changes';
+            el('count').textContent = 'Sent. Only ' + from + ' sees it, and you can change it here until the list is closed.';
+            return;
+          }
+          btn.textContent = was;
+          btn.disabled = r.status === 404 || r.status === 409;
+          el('count').textContent = r.status === 409 ? from + ' has closed the list.' : r.status === 404 ? 'This link isn’t working any more.' : 'It didn’t send. Try once more.';
+        }).catch(function () {
+          btn.textContent = was;
+          btn.disabled = false;
+          el('count').textContent = 'It didn’t send. Check your connection, then try once more.';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
