@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ampfora · A report</title>
+  <meta name="description" content="A decision on a report." />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F1ECE1" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .act { max-width: 620px; padding: 28px 24px 48px; font-size: 18px; line-height: 1.5; }
+    .act h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.15; margin: 0 0 18px; }
+    .act .small { color: var(--muted); font-size: 16px; margin: 0 0 14px; }
+    .act .small:empty, .act .after:empty { display: none; }
+    .act button { font: 600 18px var(--sans); min-height: 54px; width: 100%; border-radius: 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; margin: 18px 0 0; }
+    .act button[disabled] { opacity: 0.5; }
+    .act .after { font-size: 18px; margin: 18px 0 0; overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Ampfora home">
+      <img class="brand-mark" src="ampfora-mark.svg" alt="" width="30" height="30" />
+      <img class="brand-wordmark" src="ampfora-wordmark.svg" alt="Ampfora" height="18" />
+    </a>
+  </header>
+
+  <main class="wrap act">
+    <h1 id="title">One moment…</h1>
+    <p class="small" id="small" role="status"></p>
+    <button id="go" type="button" hidden>Do it</button>
+    <p class="after" id="after" role="status"></p>
+    <noscript><p>This page needs JavaScript.</p></noscript>
+  </main>
+
+  <footer class="site-footer">
+    <span class="copy">© 2026 Reach Mobile, LLC</span>
+    <nav>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+    </nav>
+  </footer>
+
+  <script>
+    // ONE TAP IN A REPORT'S EMAIL (2026-12-30; ops/moderation.md, "One tap"). The token rides the URL FRAGMENT (#token), which a browser
+    // never sends to any server, so opening this page does nothing: it only reads what the token says and asks once more. Only the
+    // button sends the token, to the `moderate` function, which checks its signature before believing a word of it; what the page
+    // reads here is shown, never trusted. Its words for each decision are _shared/moderationLink.ts's, held equal by
+    // tests/moderationLink.test.ts. Everything is put on the page as text, never as markup.
+    (function () {
+      var ASK = 'https://eelhiwpnhjfhlznzbhzg.supabase.co/functions/v1/moderate';
+      var WORDS = {
+        piece_down: 'Take the piece down everywhere',
+        piece_block: 'Remove its owner from every shelf, which takes the piece down too',
+        piece_dismiss: 'Nothing wrong with it: close every open report on the piece',
+        group_rename: 'Rename the group to "A shelf"',
+        group_block: 'Remove the person reported from every shelf',
+        group_dismiss: 'Nothing wrong with it: close the report',
+        photo_withhold: 'Withhold the photo',
+        photo_block: 'Withhold the photo and remove its owner from every shelf (for a repeated case)',
+        photo_dismiss: 'Nothing wrong with it: close every open report on the photo',
+        lent_down: 'Take the lent photo down, for good',
+        lent_block: 'Take it down and remove its lender from every shelf',
+        lent_dismiss: 'Nothing wrong with it: close every open report on the lent photo',
+        key_block: 'End every key its owner has given, and remove them from every shelf',
+        key_dismiss: 'Nothing wrong with it: close the report',
+        key_close: 'Close the report (its owner has deleted their account)'
+      };
+      var token = (location.hash || '').replace(/^#/, '').trim();
+      var el = function (id) { return document.getElementById(id); };
+      var tell = function (title, small) { document.title = 'Ampfora · ' + title; el('title').textContent = title; el('small').textContent = small || ''; };
+      var read = function (t) {
+        var part = t.split('.')[0] || '';
+        if (!/^[A-Za-z0-9_-]+$/.test(part)) return null;
+        try {
+          var bin = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var p = JSON.parse(new TextDecoder().decode(bytes));
+          return p && typeof p.r === 'string' && typeof p.a === 'string' && typeof p.e === 'number' ? p : null;
+        } catch (e) { return null; }
+      };
+      var dropToken = function () { try { history.replaceState(null, '', location.pathname); } catch (e) { /* the address keeps it; the link works once anyway */ } };
+
+      var said = read(token);
+      if (!said || !Object.prototype.hasOwnProperty.call(WORDS, said.a)) {
+        tell('This link can’t be read', 'Nothing was done. The statements in the report’s email still work.');
+        return;
+      }
+      var until = new Date(said.e * 1000);
+      if (until.getTime() <= Date.now()) {
+        tell('This link has stopped working', 'Each works for seven days. Nothing was done; the statements in the report’s email still work.');
+        return;
+      }
+      tell(WORDS[said.a], 'Report ' + said.r.slice(0, 8) + '. This link works once, until ' + until.toUTCString().replace(/ GMT$/, ' UTC') + '.');
+      var b = el('go');
+      b.hidden = false;
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        el('after').textContent = 'Doing it…';
+        fetch(ASK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); })
+          .then(function (x) {
+            if (x.status === 200 && x.body && x.body.ok) {
+              dropToken();
+              b.hidden = true;
+              el('after').textContent = typeof x.body.said === 'string' ? x.body.said : 'Done.';
+              return;
+            }
+            var why = x.body && x.body.error;
+            if (why === 'expired') { b.hidden = true; el('after').textContent = 'This link has stopped working, so nothing was done. The statements in the email still work.'; return; }
+            if (why === 'signature' || why === 'decision') { b.hidden = true; el('after').textContent = 'This link no longer works (links are replaced or switched off now and then), so nothing was done. The statements in the email still work.'; return; }
+            if (why === 'shape') { b.hidden = true; el('after').textContent = 'This link can’t be read (it may have been cut short), so nothing was done. The statements in the email still work.'; return; }
+            if (why === 'refused') { b.hidden = true; el('after').textContent = 'The database refused this link, so nothing was done. The statements in the email still work.'; return; }
+            b.disabled = false;
+            el('after').textContent = 'Ampfora didn’t answer, so it may or may not have gone through. Tap it again in a minute: if it went through, it will say so, and nothing is done twice.';
+          })
+          .catch(function () {
+            b.disabled = false;
+            el('after').textContent = 'Ampfora couldn’t be reached, so it may or may not have gone through. Tap it again when you have signal: if it went through, it will say so, and nothing is done twice.';
+          });
+      });
+    })();
+  </script>
+</body>
+</html>
