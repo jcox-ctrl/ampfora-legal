@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ampfora · A hint</title>
+  <meta name="description" content="One thing somebody would love." />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F1ECE1" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .hint { max-width: 620px; padding: 28px 24px 48px; font-size: 18px; line-height: 1.5; }
+    .hint h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.15; margin: 0 0 18px; }
+    .hint h2 { font-size: 18px; font-weight: 600; margin: 34px 0 8px; }
+    .hint .small { color: var(--muted); font-size: 16px; margin: 0 0 14px; }
+    .hint .small:empty, .hint .after:empty { display: none; }
+    .hint .face { width: 100%; max-height: 420px; object-fit: contain; background: var(--bg-band); border-radius: 16px; display: block; }
+    .hint .plate { display: flex; align-items: center; justify-content: center; min-height: 180px; margin: 0; padding: 20px; box-sizing: border-box; font-family: var(--serif); font-size: 30px; line-height: 1.2; text-align: center; background: var(--bg-band); border-radius: 16px; }
+    .hint .name { font-family: var(--serif); font-size: 26px; line-height: 1.25; margin: 16px 0 0; }
+    .hint .words { white-space: pre-line; overflow-wrap: anywhere; margin: 12px 0 0; }
+    .hint .doors { list-style: none; margin: 0; padding: 0; }
+    .hint .doors a { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 52px; padding: 12px 0; box-sizing: border-box; border-bottom: 1px solid var(--hairline); color: var(--ink); text-decoration: none; }
+    .hint .doors .said { display: block; color: var(--muted); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+    .hint .doors .go { color: var(--gold); font-weight: 600; white-space: nowrap; }
+    .hint button { font: 600 18px var(--sans); min-height: 54px; width: 100%; border-radius: 14px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; margin-top: 26px; }
+    .hint button.quiet { background: transparent; color: var(--ink); }
+    .hint button[disabled] { opacity: 0.5; }
+    .hint .after { color: var(--muted); font-size: 16px; margin: 12px 0 0; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Ampfora home">
+      <img class="brand-mark" src="ampfora-mark.svg" alt="" width="30" height="30" />
+      <img class="brand-wordmark" src="ampfora-wordmark.svg" alt="Ampfora" height="18" />
+    </a>
+  </header>
+
+  <main class="wrap hint">
+    <h1 id="title">One moment…</h1>
+    <p class="small" id="small" role="status"></p>
+    <div id="thing"></div>
+    <button id="take" type="button" hidden>I’m getting it</button>
+    <p class="after" id="after" role="status"></p>
+    <div id="where"></div>
+    <noscript><p>This page needs JavaScript to show you the hint.</p></noscript>
+  </main>
+
+  <footer class="site-footer">
+    <span class="copy">© 2026 Reach Mobile, LLC</span>
+    <nav>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+    </nav>
+  </footer>
+
+  <script>
+    // The code rides the URL FRAGMENT (#code), which never leaves the browser but in the questions below. Everything the hint holds is put on the page
+    // as text and never as markup, because its words are somebody's own, and a link is followed only over https, under the name of where it goes.
+    // That somebody is already getting it is said only to somebody who says they are: whoever sent the link opens it first, to see how it looks.
+    (function () {
+      var ASK = 'https://eelhiwpnhjfhlznzbhzg.supabase.co/functions/v1/hint';
+      var code = (location.hash || '').replace(/^#/, '').trim();
+      var el = function (id) { return document.getElementById(id); };
+      var from = '';
+      // This browser's own key, made here, so that only it can say "not after all".
+      var held = null;
+      var mine = function () { try { return localStorage.getItem('hint-' + code) || held; } catch (e) { return held; } };
+      var remember = function (key) { held = key; try { if (key) localStorage.setItem('hint-' + code, key); else localStorage.removeItem('hint-' + code); } catch (e) { /* Kept for as long as this page is open. */ } };
+      var newKey = function () { var b = new Uint8Array(16); crypto.getRandomValues(b); return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
+      var ask = function (body) {
+        return fetch(ASK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+          return r.json().then(function (j) { return { status: r.status, body: j }; });
+        });
+      };
+      var make = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+      var tell = function (title, small) { document.title = 'Ampfora · ' + title; el('title').textContent = title; el('small').textContent = small || ''; };
+      var gone = function () { tell('This link isn’t working', 'It may have been taken back. Ask whoever sent it for a new one.'); };
+      var door = function (list, words, said, go, url) {
+        if (!/^https:\/\//.test(url)) return;
+        var a = make('a');
+        a.href = url;
+        a.rel = 'noreferrer noopener nofollow';
+        a.target = '_blank';
+        var text = make('span', '', words);
+        (said || []).forEach(function (s) { if (s) text.appendChild(make('span', 'said', s)); });
+        a.appendChild(text);
+        a.appendChild(make('span', 'go', go));
+        var li = make('li');
+        li.appendChild(a);
+        list.appendChild(li);
+      };
+
+      var draw = function () {
+        var b = el('take');
+        var me = !!mine();
+        b.hidden = false;
+        b.disabled = false;
+        b.className = me ? 'quiet' : '';
+        b.textContent = me ? 'Not after all' : 'I’m getting it';
+        el('after').textContent = me
+          ? 'You’re getting this one. ' + from + ' won’t be told, and anybody else who says they’re getting it will hear it’s taken.'
+          : 'Say so before you buy it, so nobody else does too. ' + from + ' won’t be told.';
+      };
+      var taken = function () {
+        tell('Somebody is already getting this one', from + ' doesn’t know. If it was you, open this where you said so to change your mind.');
+        el('take').hidden = true;
+        el('after').textContent = '';
+        el('where').textContent = '';
+      };
+      var over = function (title, small) {
+        tell(title, small);
+        el('thing').textContent = '';
+        el('where').textContent = '';
+        // What they said here is still theirs to take back.
+        if (mine()) draw(); else { el('take').hidden = true; el('after').textContent = ''; }
+      };
+
+      if (!/^[0-9a-f]{30}$/.test(code)) { gone(); return; }
+      ask({ code: code }).then(function (r) {
+        if (r.status === 404) { gone(); return; }
+        if (r.status !== 200) throw new Error('not read');
+        var h = r.body;
+        from = h.from;
+        if (h.state === 'has') { remember(null); over(from + ' has this one now', 'There’s nothing left to get.'); return; }
+        if (h.state !== 'wanted') { over('This hint has been put away', 'Ask ' + from + ' before you buy anything.'); return; }
+        tell(from + ' would love this', '');
+        var t = h.thing;
+        var box = el('thing');
+        var named = make('p', t.photo ? 'name' : 'plate', t.name);
+        if (t.photo) {
+          var img = make('img', 'face');
+          img.alt = '';
+          img.addEventListener('error', function () { img.remove(); named.className = 'plate'; });
+          img.src = t.photo;
+          box.appendChild(img);
+        }
+        box.appendChild(named);
+        if (t.words) box.appendChild(make('p', 'words', t.words));
+        draw();
+
+        var where = el('where');
+        // The very one, where they saved its page and said it may be shown.
+        if (h.page) {
+          where.appendChild(make('h2', '', 'Where ' + from + ' found it'));
+          var found = make('ul', 'doors');
+          door(found, 'The page ' + from + ' saved', null, h.page.host + ' ›', h.page.url);
+          where.appendChild(found);
+        }
+        var rows = h.checked || [];
+        if (rows.length) {
+          where.appendChild(make('h2', '', 'Listed now, and checked before they ship'));
+          where.appendChild(make('p', 'small', 'An eBay authenticator looks at each of these before it’s sent on to you. The prices are the sellers’ own.'));
+          var list = make('ul', 'doors');
+          rows.forEach(function (l) {
+            var says = (l.says || []).join(', ');
+            var unsaid = (l.unsaid || []).join(' or the ');
+            door(list, '$' + Number(l.price).toLocaleString('en-US') + (l.condition ? ' · ' + l.condition : ''),
+              [l.title, says ? 'It says ' + says + '.' + (unsaid ? ' It doesn’t say the ' + unsaid + '.' : '') : unsaid ? 'It doesn’t say the ' + unsaid + ', so ask first.' : ''], 'eBay ›', l.url);
+          });
+          where.appendChild(list);
+        }
+        if (h.shops && h.shops.length) {
+          where.appendChild(make('h2', '', rows.length || h.page ? 'Or look here' : 'Where to look'));
+          var doors = make('ul', 'doors');
+          (h.shops || []).forEach(function (s) { door(doors, s.label, null, 'Search ›', s.url); });
+          where.appendChild(doors);
+        }
+      }).catch(function () { tell('The hint didn’t open', 'Check your connection, then reload this page.'); });
+
+      el('take').addEventListener('click', function () {
+        var b = el('take');
+        var had = mine();
+        var key = had || newKey();
+        b.disabled = true;
+        ask({ code: code, key: key, on: !had }).then(function (r) {
+          if (r.status === 200) {
+            remember(had ? null : key);
+            if (had && !el('thing').firstChild) { b.hidden = true; el('after').textContent = 'Done. Nobody is told.'; return; }
+            draw();
+            return;
+          }
+          if (r.status === 409) { taken(); return; }
+          if (r.status === 410) { over('This hint has been put away', 'Ask ' + from + ' before you buy anything.'); return; }
+          if (r.status === 404) { gone(); b.hidden = true; el('after').textContent = ''; return; }
+          b.disabled = false;
+          el('after').textContent = 'It didn’t save. Try once more.';
+        }).catch(function () {
+          b.disabled = false;
+          el('after').textContent = 'It didn’t save. Check your connection, then try once more.';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
