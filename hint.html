@@ -73,6 +73,10 @@
       var held = null;
       var mine = function () { try { return localStorage.getItem('hint-' + code) || held; } catch (e) { return held; } };
       var remember = function (key) { held = key; try { if (key) localStorage.setItem('hint-' + code, key); else localStorage.removeItem('hint-' + code); } catch (e) { /* Kept for as long as this page is open. */ } };
+      // What was listed of it, kept in this browser for an hour (2027-01-01), so a reload asks eBay nothing; the rest is read each time.
+      var ROWS = 'hint-rows-' + code;
+      var heldRows = function () { try { var j = JSON.parse(localStorage.getItem(ROWS) || 'null'); return j && Array.isArray(j.rows) && Date.now() - j.at < 3600000 ? j.rows : null; } catch (e) { return null; } };
+      var keepRows = function (rows) { try { if (rows && rows.length) localStorage.setItem(ROWS, JSON.stringify({ at: Date.now(), rows: rows })); else localStorage.removeItem(ROWS); } catch (e) { /* Read again next time. */ } };
       var newKey = function () { var b = new Uint8Array(16); crypto.getRandomValues(b); return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
       var ask = function (body) {
         return fetch(ASK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
@@ -123,11 +127,13 @@
       };
 
       if (!/^[0-9a-f]{30}$/.test(code)) { gone(); return; }
-      ask({ code: code }).then(function (r) {
-        if (r.status === 404) { gone(); return; }
+      var cached = heldRows();
+      ask(cached ? { code: code, held: true } : { code: code }).then(function (r) {
+        if (r.status === 404) { keepRows(null); gone(); return; }
         if (r.status !== 200) throw new Error('not read');
         var h = r.body;
         from = h.from;
+        if (h.state !== 'wanted') keepRows(null);
         if (h.state === 'has') { remember(null); over(from + ' has this one now', 'There’s nothing left to get.'); return; }
         if (h.state !== 'wanted') { over('This hint has been put away', 'Ask ' + from + ' before you buy anything.'); return; }
         tell(from + ' would love this', '');
@@ -153,7 +159,8 @@
           door(found, 'The page ' + from + ' saved', null, h.page.host + ' ›', h.page.url);
           where.appendChild(found);
         }
-        var rows = h.checked || [];
+        var rows = cached || h.checked || [];
+        if (!cached) keepRows(rows);
         if (rows.length) {
           where.appendChild(make('h2', '', 'Listed now, and checked before they ship'));
           where.appendChild(make('p', 'small', 'An eBay authenticator looks at each of these before it’s sent on to you. The prices are the sellers’ own.'));
@@ -196,6 +203,17 @@
           el('after').textContent = 'It didn’t save. Check your connection, then try once more.';
         });
       });
+    })();
+  </script>
+  <script>
+    // HOW MANY TIMES THIS PAGE IS OPENED A DAY, and which of our links led here by the label it carries: nothing about who opened
+    // it (the privacy policy, "Our website"). Only this page's name and that label leave, never its address, its # or anything else.
+    (function () {
+      try {
+        if (navigator.webdriver || !navigator.sendBeacon) return;
+        var m = /(?:^|[?&])src=([A-Za-z_]{1,32})(?:&|$)/.exec(location.search || '');
+        navigator.sendBeacon('https://eelhiwpnhjfhlznzbhzg.supabase.co/functions/v1/site-visit', JSON.stringify({ page: 'hint', src: m ? m[1].toLowerCase() : null }));
+      } catch (e) {}
     })();
   </script>
 </body>
