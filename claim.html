@@ -127,5 +127,16 @@
     })();
   </script>
 
+  <script>
+    // HOW MANY TIMES THIS PAGE IS OPENED A DAY, and which of our links led here by the label it carries: nothing about who opened
+    // it (the privacy policy, "Our website"). Only this page's name and that label leave, never its address, its # or anything else.
+    (function () {
+      try {
+        if (navigator.webdriver || !navigator.sendBeacon) return;
+        var m = /(?:^|[?&])src=([A-Za-z_]{1,32})(?:&|$)/.exec(location.search || '');
+        navigator.sendBeacon('https://eelhiwpnhjfhlznzbhzg.supabase.co/functions/v1/site-visit', JSON.stringify({ page: 'claim', src: m ? m[1].toLowerCase() : null }));
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>
